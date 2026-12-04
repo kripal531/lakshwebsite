@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+backend/Laksh.WebApi/wwwroot/uploads/
+backend/Laksh.WebApi/appsettings.Production.json
+# Node
+node_modules/
+laksh-client/dist/
+.env
+.env.local
+# logs
+*.log
+
+# Local secrets (copy from appsettings.Development.example.json)
+backend/Laksh.WebApi/appsettings.Development.json

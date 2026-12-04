@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Laksh.Application/Laksh.Application.csproj" />
+  <Project Path="Laksh.Domain/Laksh.Domain.csproj" />
+  <Project Path="Laksh.Infrastructure/Laksh.Infrastructure.csproj" />
+  <Project Path="Laksh.WebApi/Laksh.WebApi.csproj" />
+</Solution>
