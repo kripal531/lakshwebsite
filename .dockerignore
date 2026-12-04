@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/.vs/
+**/*.log
+**/.env
+**/.env.local
+backend/Laksh.WebApi/appsettings.Development.json
+backend/Laksh.WebApi/wwwroot/uploads/
+.git/
+*.pdf

@@ -98,7 +98,9 @@ public class SeoController(SitemapService sitemap, IConfiguration config) : Cont
     [OutputCache(Duration = 3600)]
     public async Task<ContentResult> Sitemap(CancellationToken ct)
     {
-        var baseUrl = config["App:PublicSiteUrl"] ?? $"{Request.Scheme}://{Request.Host}";
+        var baseUrl = config["App:PublicSiteUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+        if (string.IsNullOrWhiteSpace(baseUrl)) baseUrl = $"{Request.Scheme}://{Request.Host}";
         return Content(await sitemap.BuildAsync(baseUrl, ct), "application/xml");
     }
 }

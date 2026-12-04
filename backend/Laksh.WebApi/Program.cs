@@ -22,6 +22,10 @@ using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
+// Hosting platforms such as Render provide the port to listen on via PORT.
+if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
 // ---------- Logging (structured) ----------
 builder.Logging.ClearProviders();
 if (builder.Environment.IsDevelopment()) builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
@@ -129,6 +133,12 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Behind a managed load balancer (Render, Azure, etc.) the proxy address is not known in advance.
+    if (config.GetValue<bool>("Hosting:TrustAllProxies"))
+    {
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    }
 });
 builder.Services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(180));
 
@@ -149,7 +159,8 @@ app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    // Platforms that terminate TLS themselves (Render) already force HTTPS; their internal health checks use HTTP.
+    if (config.GetValue("Hosting:HttpsRedirection", true)) app.UseHttpsRedirection();
 }
 
 var storage = config.GetSection(StorageOptions.Section).Get<StorageOptions>() ?? new StorageOptions();
@@ -167,12 +178,30 @@ app.UseStaticFiles(new StaticFileOptions
     }
 });
 
+// ---------- Optional: host the built React app (single-service deployment) ----------
+// When the frontend build is copied into wwwroot (see Dockerfile) it is served from here.
+// Static files must run before routing, otherwise the SPA fallback endpoint would swallow /assets requests.
+var hostSpa = File.Exists(Path.Combine(app.Environment.WebRootPath ?? "", "index.html"));
+if (hostSpa)
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            // Vite emits content-hashed file names under /assets, so they can be cached forever.
+            if (ctx.Context.Request.Path.StartsWithSegments("/assets"))
+                ctx.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+        }
+    });
+}
+
 if (app.Environment.IsDevelopment() || config.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI(o => o.DocumentTitle = "Laksh API");
 }
 
+app.UseRouting();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -180,6 +209,16 @@ app.UseAuthorization();
 app.UseOutputCache();
 app.MapControllers();
 app.MapGet("/api/health", () => Results.Ok(ApiResponse<object>.Ok(new { status = "healthy" }))).ExcludeFromDescription();
+
+// SPA fallback: unknown non-API routes return index.html so React Router can handle them.
+if (hostSpa)
+{
+    app.MapFallback("/api/{**rest}", () => Results.NotFound(ApiResponse<object>.Fail("Endpoint not found.")));
+    app.MapFallbackToFile("index.html", new StaticFileOptions
+    {
+        OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache"
+    });
+}
 
 app.Run();
 

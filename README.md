@@ -120,7 +120,28 @@ Frontend: copy `laksh-client/.env.example` to `.env` and set `VITE_API_BASE_URL`
 
 ---
 
-## 4. Deploy (outline)
+## 4. Deploy free on Render (one click)
+
+The repo includes a `Dockerfile` (builds React + the API into one container) and a `render.yaml` Blueprint
+(free web service + free PostgreSQL, Singapore region).
+
+1. Open **https://render.com/deploy?repo=https://github.com/kripal531/lakshwebsite** and sign in to Render
+   (GitHub login is easiest).
+2. Enter `Seed__AdminEmail` and `Seed__AdminPassword` for the first admin account
+   (min. 10 characters, with upper-case, lower-case and a number), then click **Apply**.
+3. Wait for the first build (~5–10 min). The site is served at `https://laksh-suthar.onrender.com`
+   (or the URL Render shows). The admin panel is at `/admin`.
+
+Every push to `main` redeploys automatically. Database tables are created automatically on start-up.
+
+**Free-tier limits to know about**
+- The web service **sleeps after 15 minutes without visitors**; the next visit takes ~50 seconds to wake it.
+- The free PostgreSQL database **expires 30 days after creation** unless upgraded (Render emails before deletion).
+- The free service has **no persistent disk**: images uploaded in the admin panel are lost on every redeploy or
+  restart. For real use, upgrade to a paid instance with a persistent disk (mount it and set
+  `Storage__RootPath` to the mount path), or move images to cloud storage.
+
+## 5. Deploy elsewhere (outline)
 
 1. **Database:** create `Laksh` on the production server; set the connection string as an environment variable.
 2. **API:** `dotnet publish backend/Laksh.WebApi -c Release -o out`, host behind IIS or Nginx with HTTPS, and set
@@ -148,7 +169,7 @@ dotnet ef migrations script --idempotent -p Laksh.Infrastructure -s Laksh.WebApi
 
 ---
 
-## 5. Before launch: information needed from Laksh
+## 6. Before launch: information needed from Laksh
 - Official business name and logo
 - Verified phone, WhatsApp, email and business address
 - Exact services offered (publish or remove the two draft services)

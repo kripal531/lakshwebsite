@@ -86,8 +86,15 @@ public static class SecurityHeaders
         h["Referrer-Policy"] = "strict-origin-when-cross-origin";
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         h["Cross-Origin-Opener-Policy"] = "same-origin";
-        if (!ctx.Request.Path.StartsWithSegments("/swagger"))
+        var path = ctx.Request.Path;
+        if (path.StartsWithSegments("/api") || path.StartsWithSegments("/uploads"))
             h["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; frame-ancestors 'none'";
+        else if (!path.StartsWithSegments("/swagger"))
+            // Website pages (when the React build is hosted by this app).
+            h["Content-Security-Policy"] =
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; " +
+                "font-src 'self' data:; connect-src 'self'; frame-src https://www.google.com; " +
+                "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
         await next();
     });
 }

@@ -1,0 +1,36 @@
+# Render Blueprint — free tier.
+# Deploy: https://render.com/deploy?repo=https://github.com/kripal531/lakshwebsite
+databases:
+  - name: laksh-db
+    databaseName: laksh
+    user: laksh
+    plan: free
+    region: singapore
+
+services:
+  - type: web
+    name: laksh-suthar
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: laksh-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      # You will be asked for these two when you create the Blueprint.
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Seed__AdminName
+        value: Laksh Suthar
+      # Clearly-labelled sample projects so the portfolio is not empty; set to "false" for the real launch.
+      - key: Seed__SampleProjects
+        value: "true"

@@ -16,8 +16,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration config, string contentRoot)
     {
-        var cs = config.GetConnectionString("DefaultConnection")
-                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+        var cs = config.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(cs))
+            throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+        cs = NormalizeConnectionString(cs);
 
         services.AddDbContext<LakshDbContext>(o => o.UseNpgsql(cs, npg =>
         {
@@ -41,5 +43,35 @@ public static class DependencyInjection
         services.AddScoped<IPasswordHasher<AdminUser>, PasswordHasher<AdminUser>>();
         services.AddScoped<DbSeeder>();
         return services;
+    }
+
+    /// <summary>
+    /// Accepts either an Npgsql key/value string or a URL such as
+    /// postgresql://user:pass@host:5432/db (the format Render and Heroku provide).
+    /// </summary>
+    public static string NormalizeConnectionString(string cs)
+    {
+        if (!cs.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+            !cs.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            return cs;
+
+        var uri = new Uri(cs);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+            Username = Uri.UnescapeDataString(userInfo[0]),
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : null,
+        };
+        foreach (var part in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            if (kv[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase) && kv.Length == 2 &&
+                Enum.TryParse<Npgsql.SslMode>(kv[1], true, out var mode))
+                builder.SslMode = mode;
+        }
+        return builder.ConnectionString;
     }
 }
